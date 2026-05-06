@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auditable AI Decision Layer — Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f4; --bg3: #eeede9;
+    --text: #1a1a1a; --text2: #555; --text3: #999;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --accent: #185FA5; --warn: #BA7517; --danger: #A32D2D;
+    --success: #3B6D11; --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+      --text: #f0efe9; --text2: #aaa; --text3: #666;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --accent: #5a9fd4; --warn: #d4941a; --danger: #c94f4f;
+      --success: #72a830;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg3); color: var(--text); padding: 2rem; font-size: 14px; line-height: 1.5; }
+  h1 { font-size: 18px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 11px; color: var(--text3); margin-bottom: 1.5rem; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; border: 0.5px solid var(--border); }
+  .metric .label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .metric .value { font-size: 24px; font-weight: 500; }
+  .metric .sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1.25rem; }
+  .filter-row { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 0.5px solid var(--border); align-items: center; }
+  .filter-row span { font-size: 11px; color: var(--text3); margin-right: 4px; }
+  .filter-btn { padding: 4px 12px; border: 0.5px solid var(--border2); border-radius: 999px; font-size: 11px; background: transparent; color: var(--text2); cursor: pointer; }
+  .filter-btn.active { background: #e6f1fb; color: #185FA5; border-color: #185FA5; }
+  @media (prefers-color-scheme: dark) { .filter-btn.active { background: #0c3355; color: #5a9fd4; border-color: #5a9fd4; } }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 14px; background: var(--bg2); border-bottom: 0.5px solid var(--border); text-align: left; }
+  td { padding: 9px 14px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr { cursor: pointer; transition: background 0.1s; }
+  tbody tr:hover td { background: var(--bg2); }
+  tbody tr.selected td { background: #e6f1fb; }
+  @media (prefers-color-scheme: dark) { tbody tr.selected td { background: #0c2d4a; } }
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+  .badge.recommend { background: #eaf3de; color: #3B6D11; }
+  .badge.escalate { background: #faeeda; color: #854F0B; }
+  .badge.clear { background: #e1f5ee; color: #0F6E56; }
+  @media (prefers-color-scheme: dark) {
+    .badge.recommend { background: #1e3a0e; color: #a0d060; }
+    .badge.escalate { background: #3a2800; color: #e0a040; }
+    .badge.clear { background: #0a2e20; color: #40c090; }
+  }
+  .bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .bar { height: 5px; border-radius: 3px; overflow: hidden; background: var(--border); display: inline-block; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .mono { font-family: "SF Mono", "Fira Code", monospace; font-size: 11px; color: var(--text2); }
+  .detail { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; }
+  .detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+  .detail-header h2 { font-size: 14px; font-weight: 500; }
+  .detail-reason { font-size: 12px; color: var(--text2); margin-bottom: 1rem; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; }
+  .section-label { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .feat-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; border-bottom: 0.5px solid var(--border); }
+  .feat-row:last-child { border-bottom: none; }
+  .feat-name { color: var(--text2); }
+  .shap-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .shap-label { font-size: 11px; color: var(--text2); width: 160px; flex-shrink: 0; }
+  .shap-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 3px; position: relative; }
+  .shap-pos { height: 100%; border-radius: 3px; background: var(--accent); position: absolute; left: 50%; }
+  .shap-neg { height: 100%; border-radius: 3px; background: var(--danger); position: absolute; right: 50%; }
+  .shap-val { font-size: 10px; color: var(--text3); width: 48px; text-align: right; font-family: monospace; }
+  .log-entry { font-size: 11px; color: var(--text2); font-family: "SF Mono", monospace; padding: 7px 10px; background: var(--bg2); border-radius: var(--radius); margin-bottom: 4px; border: 0.5px solid var(--border); word-break: break-all; }
+  .placeholder { color: var(--text3); font-size: 12px; }
+  @media (max-width: 700px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+    body { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Auditable AI decision layer</h1>
+<p class="subtitle">PyTorch MLP · Monte Carlo Dropout (30 passes) · SHAP explainability · UCI Diabetes dataset</p>
+
+<div class="metrics">
+  <div class="metric"><div class="label">Model accuracy</div><div class="value">81.8%</div><div class="sub">held-out test set</div></div>
+  <div class="metric"><div class="label">Records reviewed</div><div class="value">20</div><div class="sub">test batch</div></div>
+  <div class="metric"><div class="label">Escalated</div><div class="value">6</div><div class="sub">30% of batch</div></div>
+  <div class="metric"><div class="label">Avg uncertainty σ</div><div class="value">0.082</div><div class="sub">MC dropout</div></div>
+</div>
+
+<div class="card">
+  <div class="filter-row">
+    <span>Filter:</span>
+    <button class="filter-btn active" onclick="setFilter('ALL',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('RECOMMEND',this)">Recommend</button>
+    <button class="filter-btn" onclick="setFilter('ESCALATE',this)">Escalate</button>
+    <button class="filter-btn" onclick="setFilter('CLEAR',this)">Clear</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Decision</th><th>Probability</th><th>Uncertainty σ</th><th>Top feature</th><th>Reason</th>
+      </tr>
+    </thead>
+    <tbody id="records-body"></tbody>
+  </table>
+</div>
+
+<div class="detail" id="detail-panel">
+  <p class="placeholder">Select a record above to view the full audit trace.</p>
+</div>
+
+<script>
+const DATA = {"records": [{"id": 1, "features": {"Pregnancies": 4.0, "Glucose": 164.0, "BloodPressure": 78.0, "SkinThickness": 4.0, "Insulin": 136.0, "BMI": 24.3, "DiabetesPedigreeFunction": 0.8, "Age": 30.0}, "probability": 0.981, "uncertainty": 0.0266, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0043, "Glucose": 0.2317, "BloodPressure": -0.0053, "SkinThickness": -0.0075, "Insulin": -0.0226, "BMI": -0.0257, "DiabetesPedigreeFunction": 0.0116, "Age": -0.0117}}, {"id": 2, "features": {"Pregnancies": 3.0, "Glucose": 125.0, "BloodPressure": 107.0, "SkinThickness": 7.0, "Insulin": 131.0, "BMI": 35.7, "DiabetesPedigreeFunction": 0.4, "Age": 46.0}, "probability": 0.879, "uncertainty": 0.1147, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.0102, "Glucose": 0.1221, "BloodPressure": 0.0373, "SkinThickness": -0.0231, "Insulin": -0.0229, "BMI": 0.0127, "DiabetesPedigreeFunction": -0.0002, "Age": 0.0121}}, {"id": 3, "features": {"Pregnancies": 4.0, "Glucose": 157.0, "BloodPressure": 47.0, "SkinThickness": 54.0, "Insulin": 11.0, "BMI": 28.9, "DiabetesPedigreeFunction": 0.2, "Age": 34.0}, "probability": 0.995, "uncertainty": 0.0073, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0088, "Glucose": 0.1186, "BloodPressure": 0.0048, "SkinThickness": 0.0725, "Insulin": -0.0009, "BMI": -0.0118, "DiabetesPedigreeFunction": -0.0084, "Age": -0.0031}}, {"id": 4, "features": {"Pregnancies": 4.0, "Glucose": 127.0, "BloodPressure": 77.0, "SkinThickness": 23.0, "Insulin": 88.0, "BMI": 19.2, "DiabetesPedigreeFunction": 0.2, "Age": 36.0}, "probability": 0.842, "uncertainty": 0.0695, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.009, "Glucose": 0.1119, "BloodPressure": -0.0118, "SkinThickness": -0.0013, "Insulin": -0.0008, "BMI": -0.0398, "DiabetesPedigreeFunction": -0.0148, "Age": 0.001}}, {"id": 5, "features": {"Pregnancies": 3.0, "Glucose": 115.0, "BloodPressure": 33.0, "SkinThickness": 12.0, "Insulin": 38.0, "BMI": 22.6, "DiabetesPedigreeFunction": 0.6, "Age": 28.0}, "probability": 0.903, "uncertainty": 0.0747, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.009, "Glucose": 0.0846, "BloodPressure": 0.067, "SkinThickness": -0.0089, "Insulin": 0.0221, "BMI": -0.0641, "DiabetesPedigreeFunction": 0.0097, "Age": -0.022}}, {"id": 6, "features": {"Pregnancies": 6.0, "Glucose": 158.0, "BloodPressure": 66.0, "SkinThickness": 38.0, "Insulin": 106.0, "BMI": 35.0, "DiabetesPedigreeFunction": 0.4, "Age": 52.0}, "probability": 0.999, "uncertainty": 0.0029, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0228, "Glucose": 0.0977, "BloodPressure": -0.0053, "SkinThickness": 0.0401, "Insulin": -0.0033, "BMI": 0.0046, "DiabetesPedigreeFunction": 0.0, "Age": 0.0257}}, {"id": 7, "features": {"Pregnancies": 4.0, "Glucose": 183.0, "BloodPressure": 78.0, "SkinThickness": 18.0, "Insulin": 11.0, "BMI": 41.7, "DiabetesPedigreeFunction": 0.4, "Age": 59.0}, "probability": 0.999, "uncertainty": 0.003, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0061, "Glucose": 0.1379, "BloodPressure": -0.0038, "SkinThickness": -0.0024, "Insulin": -0.0063, "BMI": 0.0262, "DiabetesPedigreeFunction": 0.0027, "Age": 0.022}}, {"id": 8, "features": {"Pregnancies": 4.0, "Glucose": 173.0, "BloodPressure": 94.0, "SkinThickness": 6.0, "Insulin": 152.0, "BMI": 31.2, "DiabetesPedigreeFunction": 0.4, "Age": 21.0}, "probability": 0.993, "uncertainty": 0.0145, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0002, "Glucose": 0.2147, "BloodPressure": 0.0101, "SkinThickness": -0.0117, "Insulin": -0.02, "BMI": -0.0069, "DiabetesPedigreeFunction": -0.001, "Age": -0.0035}}, {"id": 9, "features": {"Pregnancies": 7.0, "Glucose": 142.0, "BloodPressure": 84.0, "SkinThickness": 0.0, "Insulin": 233.0, "BMI": 22.5, "DiabetesPedigreeFunction": 0.2, "Age": 49.0}, "probability": 0.911, "uncertainty": 0.0897, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.053, "Glucose": 0.1747, "BloodPressure": -0.0052, "SkinThickness": -0.0397, "Insulin": -0.0415, "BMI": -0.012, "DiabetesPedigreeFunction": -0.0183, "Age": 0.032}}, {"id": 10, "features": {"Pregnancies": 5.0, "Glucose": 60.0, "BloodPressure": 73.0, "SkinThickness": 2.0, "Insulin": 118.0, "BMI": 32.7, "DiabetesPedigreeFunction": 0.2, "Age": 28.0}, "probability": 0.253, "uncertainty": 0.1243, "decision": "ESCALATE", "reason": "High variance across MC passes", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.0018, "Glucose": -0.4245, "BloodPressure": -0.0174, "SkinThickness": -0.0766, "Insulin": -0.0152, "BMI": -0.0157, "DiabetesPedigreeFunction": -0.0199, "Age": -0.0081}}, {"id": 11, "features": {"Pregnancies": 2.0, "Glucose": 85.0, "BloodPressure": 35.0, "SkinThickness": 43.0, "Insulin": 45.0, "BMI": 38.8, "DiabetesPedigreeFunction": 1.3, "Age": 21.0}, "probability": 0.9, "uncertainty": 0.1086, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "BMI", "shap_values": {"Pregnancies": -0.0337, "Glucose": -0.0813, "BloodPressure": 0.0386, "SkinThickness": 0.0435, "Insulin": 0.0231, "BMI": 0.1118, "DiabetesPedigreeFunction": 0.0366, "Age": -0.0252}}, {"id": 12, "features": {"Pregnancies": 3.0, "Glucose": 57.0, "BloodPressure": 42.0, "SkinThickness": 25.0, "Insulin": 104.0, "BMI": 40.1, "DiabetesPedigreeFunction": 0.4, "Age": 38.0}, "probability": 0.597, "uncertainty": 0.1132, "decision": "ESCALATE", "reason": "Low confidence prediction", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.0167, "Glucose": -0.3532, "BloodPressure": 0.0268, "SkinThickness": 0.0346, "Insulin": 0.0064, "BMI": 0.0895, "DiabetesPedigreeFunction": -0.0013, "Age": -0.0019}}, {"id": 13, "features": {"Pregnancies": 4.0, "Glucose": 178.0, "BloodPressure": 42.0, "SkinThickness": 0.0, "Insulin": 163.0, "BMI": 34.8, "DiabetesPedigreeFunction": 0.9, "Age": 40.0}, "probability": 0.998, "uncertainty": 0.0085, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0025, "Glucose": 0.1877, "BloodPressure": 0.0103, "SkinThickness": -0.0196, "Insulin": -0.0276, "BMI": 0.0031, "DiabetesPedigreeFunction": 0.0225, "Age": 0.0035}}, {"id": 14, "features": {"Pregnancies": 5.0, "Glucose": 51.0, "BloodPressure": 55.0, "SkinThickness": 37.0, "Insulin": 77.0, "BMI": 26.0, "DiabetesPedigreeFunction": 0.3, "Age": 21.0}, "probability": 0.368, "uncertainty": 0.1892, "decision": "ESCALATE", "reason": "High variance across MC passes", "top_feature": "Glucose", "shap_values": {"Pregnancies": 0.0152, "Glucose": -0.4418, "BloodPressure": -0.0196, "SkinThickness": 0.084, "Insulin": -0.0049, "BMI": -0.0912, "DiabetesPedigreeFunction": -0.0066, "Age": -0.0776}}, {"id": 15, "features": {"Pregnancies": 2.0, "Glucose": 109.0, "BloodPressure": 66.0, "SkinThickness": 13.0, "Insulin": 228.0, "BMI": 32.6, "DiabetesPedigreeFunction": 0.2, "Age": 21.0}, "probability": 0.739, "uncertainty": 0.1564, "decision": "ESCALATE", "reason": "High variance across MC passes", "top_feature": "Insulin", "shap_values": {"Pregnancies": -0.017, "Glucose": 0.0187, "BloodPressure": -0.0176, "SkinThickness": -0.0169, "Insulin": -0.0752, "BMI": 0.0041, "DiabetesPedigreeFunction": 0.0179, "Age": 0.0358}}, {"id": 16, "features": {"Pregnancies": 4.0, "Glucose": 85.0, "BloodPressure": 52.0, "SkinThickness": 36.0, "Insulin": 95.0, "BMI": 28.6, "DiabetesPedigreeFunction": 0.1, "Age": 21.0}, "probability": 0.62, "uncertainty": 0.0968, "decision": "ESCALATE", "reason": "Low confidence prediction", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.007, "Glucose": -0.1562, "BloodPressure": 0.0076, "SkinThickness": 0.0848, "Insulin": -0.0148, "BMI": -0.0448, "DiabetesPedigreeFunction": -0.0076, "Age": -0.0357}}, {"id": 17, "features": {"Pregnancies": 6.0, "Glucose": 89.0, "BloodPressure": 19.0, "SkinThickness": 22.0, "Insulin": 6.0, "BMI": 27.7, "DiabetesPedigreeFunction": 2.3, "Age": 40.0}, "probability": 0.991, "uncertainty": 0.0234, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "DiabetesPedigreeFunction", "shap_values": {"Pregnancies": 0.0358, "Glucose": -0.0443, "BloodPressure": 0.0358, "SkinThickness": 0.0018, "Insulin": -0.008, "BMI": -0.019, "DiabetesPedigreeFunction": 0.1721, "Age": 0.007}}, {"id": 18, "features": {"Pregnancies": 2.0, "Glucose": 138.0, "BloodPressure": 54.0, "SkinThickness": 11.0, "Insulin": 13.0, "BMI": 25.4, "DiabetesPedigreeFunction": 0.1, "Age": 37.0}, "probability": 0.819, "uncertainty": 0.12, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Glucose", "shap_values": {"Pregnancies": -0.0357, "Glucose": 0.1799, "BloodPressure": -0.0097, "SkinThickness": -0.0128, "Insulin": -0.0062, "BMI": -0.0409, "DiabetesPedigreeFunction": -0.0289, "Age": -0.0092}}, {"id": 19, "features": {"Pregnancies": 1.0, "Glucose": 110.0, "BloodPressure": 78.0, "SkinThickness": 0.0, "Insulin": 383.0, "BMI": 37.9, "DiabetesPedigreeFunction": 0.1, "Age": 61.0}, "probability": 0.596, "uncertainty": 0.1319, "decision": "ESCALATE", "reason": "High variance across MC passes", "top_feature": "Insulin", "shap_values": {"Pregnancies": -0.0526, "Glucose": -0.0003, "BloodPressure": -0.0265, "SkinThickness": -0.0868, "Insulin": -0.1042, "BMI": 0.0086, "DiabetesPedigreeFunction": -0.0483, "Age": 0.0316}}, {"id": 20, "features": {"Pregnancies": 5.0, "Glucose": 124.0, "BloodPressure": 80.0, "SkinThickness": 40.0, "Insulin": 166.0, "BMI": 23.5, "DiabetesPedigreeFunction": 0.7, "Age": 54.0}, "probability": 0.987, "uncertainty": 0.0235, "decision": "RECOMMEND", "reason": "High confidence positive risk", "top_feature": "Age", "shap_values": {"Pregnancies": 0.0304, "Glucose": 0.0603, "BloodPressure": -0.0039, "SkinThickness": 0.0405, "Insulin": -0.0244, "BMI": -0.0255, "DiabetesPedigreeFunction": 0.0153, "Age": 0.0881}}], "stats": {"accuracy": 0.818, "total": 20, "recommend": 14, "escalate": 6, "clear": 0, "avg_uncertainty": 0.0822}, "feature_names": ["Pregnancies", "Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI", "DiabetesPedigreeFunction", "Age"]};
+
+let currentFilter = 'ALL';
+let selectedId = null;
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+function renderTable() {
+  const rows = currentFilter === 'ALL' ? DATA.records : DATA.records.filter(r => r.decision === currentFilter);
+  document.getElementById('records-body').innerHTML = rows.map(r => `
+    <tr onclick="selectRecord(${r.id})" id="row-${r.id}" ${r.id === selectedId ? 'class="selected"' : ''}>
+      <td class="mono">${String(r.id).padStart(2,'0')}</td>
+      <td><span class="badge ${r.decision.toLowerCase()}">${r.decision}</span></td>
+      <td>
+        <div class="bar-wrap">
+          <span class="bar" style="width:60px"><span class="bar-fill" style="width:${r.probability*100}%;background:#185FA5"></span></span>
+          <span class="mono">${r.probability.toFixed(3)}</span>
+        </div>
+      </td>
+      <td>
+        <div class="bar-wrap">
+          <span class="bar" style="width:44px"><span class="bar-fill" style="width:${Math.min(r.uncertainty*500,100)}%;background:#BA7517"></span></span>
+          <span class="mono">${r.uncertainty.toFixed(4)}</span>
+        </div>
+      </td>
+      <td style="color:var(--text2)">${r.top_feature}</td>
+      <td style="color:var(--text3);font-size:11px">${r.reason}</td>
+    </tr>`).join('');
+}
+
+function selectRecord(id) {
+  selectedId = id;
+  renderTable();
+  const r = DATA.records.find(x => x.id === id);
+  const maxShap = Math.max(...Object.values(r.shap_values).map(Math.abs));
+
+  const featRows = Object.entries(r.features).map(([k,v]) =>
+    `<div class="feat-row"><span class="feat-name">${k}</span><span>${v}</span></div>`).join('');
+
+  const shapRows = Object.entries(r.shap_values)
+    .sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .map(([k,v]) => {
+      const pct = Math.abs(v) / maxShap * 44;
+      const bar = v >= 0
+        ? `<span class="shap-pos" style="width:${pct}%"></span>`
+        : `<span class="shap-neg" style="width:${pct}%"></span>`;
+      return `<div class="shap-row">
+        <span class="shap-label">${k}</span>
+        <div class="shap-bar-wrap">${bar}</div>
+        <span class="shap-val">${v >= 0 ? '+' : ''}${v.toFixed(4)}</span>
+      </div>`;
+    }).join('');
+
+  const ts = new Date().toISOString();
+  document.getElementById('detail-panel').innerHTML = `
+    <div class="detail-header">
+      <h2>Record ${String(r.id).padStart(2,'0')} — audit trace</h2>
+      <span class="badge ${r.decision.toLowerCase()}">${r.decision}</span>
+    </div>
+    <p class="detail-reason">${r.reason} &nbsp;·&nbsp; p=${r.probability.toFixed(3)} &nbsp;·&nbsp; σ=${r.uncertainty.toFixed(4)}</p>
+    <div class="detail-grid">
+      <div>
+        <div class="section-label">Input features</div>
+        ${featRows}
+      </div>
+      <div>
+        <div class="section-label">SHAP attribution (sorted by magnitude)</div>
+        ${shapRows}
+      </div>
+    </div>
+    <div class="section-label" style="margin-top:1rem;margin-bottom:6px">Audit log</div>
+    <div class="log-entry">ts=${ts} | record_id=${r.id} | p=${r.probability.toFixed(3)} | sigma=${r.uncertainty.toFixed(4)} | decision=${r.decision} | mc_passes=30</div>
+    <div class="log-entry">top_feature=${r.top_feature} | shap_max=${Math.max(...Object.values(r.shap_values).map(v=>Math.abs(v))).toFixed(4)} | model=DiabetesNet_MLP | dataset=UCI_Diabetes</div>`;
+}
+
+renderTable();
+</script>
+</body>
+</html>

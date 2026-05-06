@@ -13,6 +13,7 @@ from sklearn.preprocessing import StandardScaler
 import pickle
 import json
 import os
+import generate_data
 
 FEATURE_NAMES = [
     "Pregnancies", "Glucose", "BloodPressure", "SkinThickness",
@@ -53,6 +54,11 @@ def mc_uncertainty(model, x_tensor, n_passes=MC_PASSES):
 def train(data_path="diabetes.csv"):
     torch.manual_seed(RANDOM_SEED)
     np.random.seed(RANDOM_SEED)
+
+    # If the dataset is missing, generate a synthetic one so training can proceed
+    if not os.path.exists(data_path):
+        print(f"Data file '{data_path}' not found — generating synthetic dataset.")
+        generate_data.generate()
 
     df = pd.read_csv(data_path)
     X = df.drop("Outcome", axis=1).values.astype(np.float32)

@@ -8,6 +8,7 @@ Run after train.py:
     python audit.py
 """
 
+import re
 import numpy as np
 import pandas as pd
 import torch
@@ -66,6 +67,33 @@ def decision_wrapper(prob, uncertainty):
     if prob >= CONFIDENCE_UPPER:
         return "RECOMMEND", "High confidence positive risk"
     return "CLEAR", "High confidence low risk"
+
+
+def update_dashboard(output, dashboard_path="dashboard.html"):
+    try:
+        with open(dashboard_path, "r", encoding="utf-8") as f:
+            html = f.read()
+    except FileNotFoundError:
+        print(f"  {dashboard_path} not found — skipping dashboard update")
+        return
+
+    blob = json.dumps(output, separators=(",", ":"))
+    updated = re.sub(
+        r"^const DATA = .*;\s*$",
+        f"const DATA = {blob};",
+        html,
+        count=1,
+        flags=re.MULTILINE,
+    )
+
+    if updated == html:
+        print(f"  Warning: DATA marker not found in {dashboard_path}, skipping update")
+        return
+
+    with open(dashboard_path, "w", encoding="utf-8") as f:
+        f.write(updated)
+
+    print(f"  {dashboard_path} data blob updated")
 
 
 def run_audit(data_path="diabetes.csv", model_path="model.pt", scaler_path="scaler.pkl"):
@@ -151,6 +179,8 @@ def run_audit(data_path="diabetes.csv", model_path="model.pt", scaler_path="scal
 
     with open("audit_data.json", "w") as f:
         json.dump(output, f, indent=2)
+
+    update_dashboard(output)
 
     print(f"\nAudit complete. {len(records)} records written to audit_data.json")
     print(f"  RECOMMEND: {stats['recommend']}  ESCALATE: {stats['escalate']}  CLEAR: {stats['clear']}")
